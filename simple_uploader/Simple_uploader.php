@@ -66,27 +66,22 @@ class Simple_uploader extends Trongate {
         $result = $this->validation->run();
 
         if ($result === true) {
-            try {
-                // Configure upload
-                $config['destination'] = 'uploads';
-                $config['upload_to_module'] = true;
-                $config['make_rand_name'] = false; // Keep original filename for this simple example
+
+            // Configure upload
+            $config['destination'] = 'uploads';
+            $config['upload_to_module'] = true;
+            $config['make_rand_name'] = false; // Keep original filename for this simple example
+            
+            // Upload the file using Trongate's file module
+            $file_info = $this->file->upload($config);
+            
+            // Set success message
+            set_flashdata('File uploaded successfully!');
+            
+            // Redirect to success page with filename in URL
+            // No need for urlencode() since sanitize_filename() makes filenames URL-safe
+            redirect('simple_uploader/success/' . $file_info['file_name']);
                 
-                // Upload the file using Trongate's file module
-                $file_info = $this->file->upload($config);
-                
-                // Set success message
-                set_flashdata('File uploaded successfully!');
-                
-                // Redirect to success page with filename in URL
-                // No need for urlencode() - sanitize_filename() makes filenames URL-safe
-                redirect('simple_uploader/success/' . $file_info['file_name']);
-                
-            } catch (Exception $e) {
-                // Upload failed - show error via validation errors
-                $_SESSION['form_submission_errors']['userfile'][] = $e->getMessage();
-                $this->index();
-            }
         } else {
             // Validation failed - show form again with errors
             $this->index();
