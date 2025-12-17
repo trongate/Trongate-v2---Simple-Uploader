@@ -7,15 +7,12 @@
 </head>
 <body>
     <h1>Upload Complete!</h1>
-
     <?= flashdata() ?>
-
-    <?php if (!empty($filename)): ?>
+    <?php if (!empty($filename)) { ?>
         <div class="file-info">
             <p><strong>File Name:</strong></p>
             <p class="file-name"><?= out($filename) ?></p>
         </div>
-
         <p>
             <a href="<?= BASE_URL ?>simple_uploader_module/uploads/<?= $filename ?>" 
                target="_blank" 
@@ -24,11 +21,11 @@
             </a>
             <?= anchor('simple_uploader', 'Upload Another File', ['class' => 'button secondary']) ?>
         </p>
-    <?php else: ?>
+    <?php } else { ?>
         <div class="alert">
             <p>No file information available.</p>
             <p><?= anchor('simple_uploader', 'Upload a File', ['class' => 'button']) ?></p>
         </div>
-    <?php endif; ?>
+    <?php } ?>
 </body>
 </html>
