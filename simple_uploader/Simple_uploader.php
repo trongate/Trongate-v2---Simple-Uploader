@@ -19,7 +19,6 @@
  * - No database storage
  * - No pagination
  * 
- * For production use, see the 'file_uploader' module instead.
  */
 class Simple_uploader extends Trongate {
 
@@ -67,14 +66,13 @@ class Simple_uploader extends Trongate {
 
         if ($result === true) {
 
-            // Configure upload
             $config['destination'] = 'uploads';
             $config['upload_to_module'] = true;
             $config['make_rand_name'] = false; // Keep original filename for this simple example
             
             // Upload the file using Trongate's file module
             $file_info = $this->file->upload($config);
-            
+       
             // Set success message
             set_flashdata('File uploaded successfully!');
             
@@ -101,7 +99,11 @@ class Simple_uploader extends Trongate {
      * @param string $filename The name of the uploaded file (from URL segment)
      * @return void
      */
-    function success($filename = '') {
+    function success() {
+
+        // Read the filename from the URL
+        $filename = segment(3);
+
         // Pass filename to view (already URL-safe from sanitize_filename)
         $data['filename'] = $filename;
         $data['view_module'] = 'simple_uploader';

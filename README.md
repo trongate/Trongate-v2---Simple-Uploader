@@ -1,142 +1,49 @@
-# Simple Uploader - A Teaching Module for Trongate v2
+# Simple Uploader - Trongate v2 Teaching Module
 
-## Overview
+A minimal file upload example demonstrating core Trongate v2 patterns using text-based files. **For educational purposes only** - not intended for production use.
 
-This module is a **minimal file upload example** designed specifically as a teaching resource for developers learning Trongate v2.
+## Module Purpose
 
-**Purpose:** Demonstrate basic file uploading concepts in the clearest possible way using simple text file uploads.
+**Goal:** Teach fundamental file upload patterns in Trongate v2 using the simplest possible implementation.  
+**File types:** TXT, MD, CSV, LOG (text-based files)  
+**Key concept:** Upload a file → Store it → Display success. Nothing more.  
+**Note:** For production file uploads with database storage and management features, use the `file_uploader` module. For image uploads with resizing/thumbnails, use the `image` module.
 
-**File types:** TXT, MD, CSV, LOG (text-based files only)
+## Architecture: The Three-Method Pattern
 
-**Note:** For image uploads with resizing and thumbnails, use the `image` module instead.
+This module demonstrates Trongate's recommended pattern for handling POST requests:
 
-**NOT for production use.** This is strictly a teaching example.
-
----
-
-## What Makes This "Simple"?
-
-This module intentionally omits features to focus on core concepts:
-
-- ❌ No admin templates  
-- ❌ No security checks  
-- ❌ No database storage  
-- ❌ No pagination  
-- ❌ No file management (view/edit/delete)
-
-**It does ONE thing:** Upload a file and show success.
-
----
-
-## The Three-Method Pattern
-
-### Why Three Methods?
-
-This module uses a clean three-method approach for handling file uploads:
-
+```php
+index()         // Display form
+submit_upload() // Process upload + redirect
+success()       // Display result
 ```
 
-index()          → Show form
-submit_upload()  → Process upload + redirect
-success()        → Show success page
-
-```
-
-**Benefit:** Each method has ONE clear responsibility, making the code easy to understand and maintain.
-
----
-
-## Module Structure
-
-```
-
-modules/
-simple_uploader/
-Simple_uploader.php       ← Controller (3 methods)
-uploads/                  ← Where files are uploaded
-views/
-upload_form.php         ← Upload form
-upload_success.php      ← Success page
-
-````
-
-**Important:** The `uploads` folder is where files are stored. You must create this folder manually and ensure PHP has permission to write to it.
-
-**Example permissions (Linux/Unix):**
-
-```bash
-cd modules/simple_uploader
-mkdir uploads
-chmod 775 uploads
-````
-
-> `chmod 775 uploads` allows the web server to write files while keeping the folder secure.
-
----
+**Benefit:** Each method has a single, clear responsibility. No mixed concerns. No code duplication.
 
 ## Installation
 
-1. **Create the module directory:**
+```bash
+# Create module directory
+mkdir -p modules/simple_uploader
 
-   ```
-   modules/simple_uploader/
-   ```
+# Create uploads subdirectory
+mkdir -p modules/simple_uploader/uploads
+chmod 755 modules/simple_uploader/uploads
 
-2. **Place files:**
-
-   * `Simple_uploader.php` in `modules/simple_uploader/`
-   * Create `views/` subdirectory
-   * Place view files in `modules/simple_uploader/views/`
-
-3. **Create upload directory:**
-
-   ```
-   modules/simple_uploader/uploads/
-   ```
-
-   Ensure the folder is writable by PHP (see instructions above).
-
-4. **Navigate to:**
-
-   ```
-   yoursite.com/simple_uploader
-   ```
-
----
-
-## How It Works
-
-### Flow Diagram
-
-```
-User visits /simple_uploader
-    ↓
-index() method displays upload form
-    ↓
-User selects file and clicks "Upload"
-    ↓
-Browser POSTs to /simple_uploader/submit_upload
-    ↓
-submit_upload() method:
-    ├─ Validates file (required, type, size)
-    ├─ If invalid → Show form again with errors
-    └─ If valid:
-        ├─ Upload file to uploads/ folder
-        ├─ Set flashdata success message
-        └─ Redirect to /simple_uploader/success/filename.txt
-    ↓
-success(filename) method:
-    ├─ Retrieve filename from URL segment
-    └─ Display success page with filename and "View File" button
+# Place files
+# - Simple_uploader.php → modules/simple_uploader/
+# - upload_form.php → modules/simple_uploader/views/
+# - upload_success.php → modules/simple_uploader/views/
 ```
 
----
+Access at: `yoursite.com/simple_uploader`
 
 ## Code Walkthrough
 
-### Method 1: index()
+### Controller: `Simple_uploader.php`
 
-**Purpose:** Display the upload form
+**Method 1: `index()` - Display Form**
 
 ```php
 function index() {
@@ -146,54 +53,52 @@ function index() {
 }
 ```
 
-**That's it!** No upload logic, just display.
+*Responsibility:* Render the upload interface. Nothing else.
 
----
-
-### Method 2: submit_upload()
-
-**Purpose:** Handle the upload attempt
+**Method 2: `submit_upload()` - Process Upload**
 
 ```php
 function submit_upload() {
+    // 1. Validate FIRST
     $this->validation->set_rules(
         'userfile',
         'File',
         'required|allowed_types[txt,md,csv,log]|max_size[500]'
     );
-
     $result = $this->validation->run();
 
+    // 2. If valid: upload and redirect
     if ($result === true) {
-        try {
-            $config['destination'] = 'uploads';
-            $config['upload_to_module'] = true;
-            $config['make_rand_name'] = false;
-
-            $file_info = $this->file->upload($config);
-            
-            set_flashdata('File uploaded successfully!');
-            
-            redirect('simple_uploader/success/' . $file_info['file_name']);
-            
-        } catch (Exception $e) {
-            $_SESSION['form_submission_errors']['userfile'][] = $e->getMessage();
-            $this->index();
-        }
+        $config['destination'] = 'uploads';
+        $config['upload_to_module'] = true;
+        $config['make_rand_name'] = false;
+       
+        $file_info = $this->file->upload($config);
+       
+        // Redirect with filename (already URL-safe from sanitize_filename)
+        set_flashdata('File uploaded successfully!');
+        redirect('simple_uploader/success/' . $file_info['file_name']);
     } else {
+        // 3. If invalid: show form with errors
         $this->index();
     }
 }
 ```
 
----
+*Responsibility:*
+- Validate the file (required, type, size)
+- Upload only if validation passes
+- Redirect to prevent duplicate submissions
 
-### Method 3: success()
+**Why redirect?** Prevents the "Confirm Form Resubmission" warning on refresh.
 
-**Purpose:** Display the success page
+**Method 3: `success()` - Display Result**
 
 ```php
-function success($filename = '') {
+function success() {
+    // Filename from URL segment (no decoding needed - sanitize_filename makes it safe)
+    $filename = segment(3);
+   
     $data['filename'] = $filename;
     $data['view_module'] = 'simple_uploader';
     $data['view_file'] = 'upload_success';
@@ -201,7 +106,8 @@ function success($filename = '') {
 }
 ```
 
----
+*Responsibility:* Retrieve filename from URL and display success page.  
+**No `urlencode()` or `urldecode()` needed** because `sanitize_filename()` creates URL-safe filenames automatically.
 
 ## Validation Rules Explained
 
@@ -209,15 +115,15 @@ function success($filename = '') {
 'required|allowed_types[txt,md,csv,log]|max_size[500]'
 ```
 
-| Rule            | Value          | Meaning                            |
-| --------------- | -------------- | ---------------------------------- |
-| `required`      | -              | File must be selected              |
-| `allowed_types` | txt,md,csv,log | Only these file extensions allowed |
-| `max_size`      | 500            | Maximum 500 KB                     |
+| Rule              | Purpose                                      |
+|-------------------|----------------------------------------------|
+| `required`        | File must be selected                        |
+| `allowed_types`   | Only .txt, .md, .csv, .log extensions allowed|
+| `max_size`        | Maximum file size: 500 KB                     |
 
----
+**Validation happens BEFORE upload** - catching errors early without wasting server resources.
 
-## Upload Configuration
+## Configuration Options
 
 ```php
 $config['destination'] = 'uploads';
@@ -225,44 +131,214 @@ $config['upload_to_module'] = true;
 $config['make_rand_name'] = false;
 ```
 
-| Setting            | Value     | Effect                                 |
-| ------------------ | --------- | -------------------------------------- |
-| `destination`      | 'uploads' | Files go to `simple_uploader/uploads/` |
-| `upload_to_module` | true      | Upload within module directory         |
-| `make_rand_name`   | false     | Keep original filename                 |
+| Option                | Effect                                                                 |
+|-----------------------|------------------------------------------------------------------------|
+| `destination`         | Target directory within module                                         |
+| `upload_to_module`    | Store relative to module path (`modules/simple_uploader/uploads/`)     |
+| `make_rand_name`      | `false` = keep original filename (URL-safe via sanitize_filename)      |
 
----
+## Key Architectural Concepts
 
-## Common Mistakes to Avoid
+### 1. The File Module is a Utility
 
-* **Do not render success view directly in submit_upload()** – always redirect to success page to prevent duplicate uploads.
-* **Ensure the uploads folder exists and is writable** – module-relative paths are cleaner and portable.
+The `File` module is **not a controller** - it's a standalone utility class:
 
----
+```php
+class File { // Note: does NOT extend Trongate
+    public function __construct() {
+        block_url_invocation('file'); // Cannot access via URL
+    }
+}
+```
 
-## Summary
+You use it via `$this->file` from within controllers. This is a **security feature**, not a bug.
 
-This module teaches file uploading fundamentals:
+### 2. No Manual Session Manipulation Needed
 
-✅ Three-method controller pattern
-✅ Validation before upload
-✅ Using Trongate's file module
-✅ POST-Redirect-GET pattern
-✅ Clean error handling
+While `set_flashdata()` uses sessions for messages, you **never manually store/retrieve the filename in sessions**. The filename travels via URL segment, making it:
+- Bookmarkable
+- Easier to debug
+- Cleaner than hidden session data
 
-**Next steps:**
+### 3. URL-Safe Filenames Automatically
 
-1. Study this code
-2. Run it and test it
-3. Modify it to learn
+The `File` module uses `sanitize_filename()` which:
+- Removes/replaces special characters
+- Prevents null byte attacks
+- Transliterates international characters
+- Creates URL-safe names
 
----
+**Result:** No need for `urlencode()`/`urldecode()` in your controller.
 
-## Files Included
+## Common Mistakes (And How to Avoid Them)
 
-1. `Simple_uploader.php` - Controller (place in `modules/simple_uploader/`)
-2. `upload_form.php` - Upload form view (place in `modules/simple_uploader/views/`)
-3. `upload_success.php` - Success page view (place in `modules/simple_uploader/views/`)
-4. This README
+### Mistake 1: Rendering View Directly in submit_upload()
 
-**Ready to learn!** 🚀
+❌ **Wrong:**
+
+```php
+function submit_upload() {
+    if ($result === true) {
+        $this->view('upload_success', $data); // Don't!
+    }
+}
+```
+
+✅ **Right:** (As shown in actual code)
+
+```php
+function submit_upload() {
+    if ($result === true) {
+        redirect('simple_uploader/success/' . $filename);
+    }
+}
+```
+
+**Why:** Prevents duplicate uploads on page refresh.
+
+### Mistake 2: Full Path Destinations
+
+❌ **Wrong:**
+
+```php
+$config['destination'] = '/var/www/html/uploads';
+```
+
+✅ **Right:** (As shown in actual code)
+
+```php
+$config['destination'] = 'uploads';
+$config['upload_to_module'] = true;
+```
+
+**Why:** Module-relative paths are portable and cleaner.
+
+### Mistake 3: Skipping Validation
+
+❌ **Wrong:**
+
+```php
+// Upload then validate (too late!)
+$file_info = $this->file->upload($config);
+$this->validation->set_rules(...);
+```
+
+✅ **Right:** (As shown in actual code)
+
+```php
+// Validate then upload
+$this->validation->set_rules(...);
+if ($this->validation->run() === true) {
+    $file_info = $this->file->upload($config);
+}
+```
+
+**Why:** Catch errors before wasting server resources.
+
+## Extending This Module
+
+Once you understand this simple example, try these enhancements:
+
+### 1. Change File Types
+
+```php
+'required|allowed_types[pdf,doc,docx]|max_size[2000]'
+```
+
+### 2. Enable Random Names
+
+```php
+$config['make_rand_name'] = true; // Prevents filename collisions
+```
+
+### 3. Add Database Storage
+
+```php
+$data = [
+    'file_name' => $file_info['file_name'],
+    'file_size' => $file_info['file_size'],
+    'uploaded_at' => time()
+];
+$this->model->insert($data, 'uploaded_files');
+```
+
+## Learning Path
+
+### Stage 1: Understand This Module
+- Run it and upload a few text files
+- Study the three methods and their separation
+- Trace the flow: form → processing → success
+
+### Stage 2: Modify It
+- Change allowed file types
+- Try `make_rand_name = true`
+- Add a file listing page
+
+### Stage 3: Advanced Features
+- Study the `file_uploader` module (production-ready)
+- Add user authentication
+- Add delete functionality
+
+## Frequently Asked Questions
+
+### Q: Why can't I access /file/upload directly?
+**A:** The File module is a utility library, not a controller. It's designed for internal use only:
+
+```php
+$this->file->upload($config); // ✅ Correct
+your-site.com/file/upload     // ❌ Blocked by design
+```
+
+This prevents malicious access to file operations.
+
+### Q: Why not use this in production?
+**A:** This module intentionally omits:
+- User authentication
+- Admin templates
+- Database storage
+- File management (edit/delete)
+- Pagination
+- Advanced security
+
+For production, use the `file_uploader` module.
+
+### Q: Why use URL segment instead of session for filename?
+**A:**
+- **Cleaner:** No manual session handling
+- **Debuggable:** URL shows exactly what file was uploaded
+- **Bookmarkable:** Success page can be revisited
+- **Framework-aligned:** Follows Trongate's stateless patterns
+
+### Q: What if I need multiple file uploads?
+**A:** This example handles one file. For multiple files, you'd need to:
+- Loop through `$_FILES` array
+- Modify validation rules
+- Handle each file individually
+
+See the `file_uploader` module for a production example.
+
+### Q: Why text files instead of images?
+**A:** Text files are simpler for teaching:
+- No dimension validation needed
+- Clear separation from the `image` module
+- Common in real applications (logs, CSVs, configs)
+- Fewer concepts to learn at once
+
+## Summary: What This Module Teaches
+
+✅ **Three-method controller pattern**  
+✅ **Validation before processing**  
+✅ **POST-Redirect-GET pattern**  
+✅ **Using utility modules (`$this->file`)**  
+✅ **URL-safe filename handling**  
+✅ **Flash messages for user feedback**  
+✅ **Clean separation of concerns**
+
+## Next Steps
+
+1. **Master this module** - Understand every line
+2. **Study `file_uploader`** - See production implementation
+3. **Study `image` module** - Learn image-specific features
+4. **Build your own** - Apply patterns to custom modules
+
+**Ready to upload files the Trongate way!**
